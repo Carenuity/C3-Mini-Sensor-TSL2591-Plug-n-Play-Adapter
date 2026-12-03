@@ -77,11 +77,149 @@ C3 Mini and other 3.3V microcontroller systems, with no jumper wires.
 # Example Usage
 TSL2591 adapter with a C3 Mini and a 0.96" OLED showing Lux output, Visible light, Infrared and Full spectrum.
 
-![TSL2591 adapter with C3 Mini and OLED](<./TSL2591-Adapter C3 Mini OLED Example.png>)
+[Get the example usage code here ](https://github.com/Chumba4209/TSL2591/blob/main/src/main.cpp)
 
- [Get the example usage code here ](https://github.com/Chumba4209/TSL2591/blob/main/src/main.cpp)
 
+<img width="1524" height="1032" alt="TSL2591-C3-Mini-OLED-Display" src="https://github.com/user-attachments/assets/34238ae9-9cc4-4019-bdc2-c255b0dbf6d5" />
+
+ # Applications 
  
+- Ambient light measurement and data logging
+- Automatic display and lighting brightness control
+- Smart lighting and home automation
+- Greenhouse and plant light monitoring
+- Light meters and low-light sensing projects
+
+ # Support Files 
+ [Adafruit TSL2591 Guide](https://learn.adafruit.com/adafruit-tsl2591)
+ 
+ [TSL2591 Datasheet](https://cdn-shop.adafruit.com/datasheets/TSL25911_Datasheet_EN_v1.pdf)
+
+ # License 
+[MIT License](./LICENSE)
+
+
+## Example Code
+
+Prints the full-spectrum, infrared, visible light and lux readings to the Serial Monitor using the Carenuity C3 Mini.
+
+Install the **Adafruit TSL2591 Library** from the Arduino Library Manager. It may also ask you to install **Adafruit Unified Sensor**, so accept that.
+
+```cpp
+#include <Arduino.h>
+#include <Wire.h>
+#include <Adafruit_TSL2591.h>
+
+// I2C Configuration
+#define SDA_PIN 8
+#define SCL_PIN 10
+
+// TSL2591 Configuration
+Adafruit_TSL2591 tsl = Adafruit_TSL2591(2591);
+
+bool sensorReady = false;
+
+// I2C Scanner
+void scanI2C() {
+  Serial.println("\nScanning I2C bus...");
+
+  int devices = 0;
+
+  for (uint8_t address = 1; address < 127; address++) {
+    Wire.beginTransmission(address);
+
+    if (Wire.endTransmission() == 0) {
+      Serial.printf("Device found at 0x%02X\n", address);
+      devices++;
+    }
+  }
+
+  Serial.printf("Total devices: %d\n", devices);
+}
+
+// Configure TSL2591
+void configureSensor() {
+  // Medium gain
+  tsl.setGain(TSL2591_GAIN_MED);
+
+  // Integration time: 100 ms
+  tsl.setTiming(TSL2591_INTEGRATIONTIME_100MS);
+
+  Serial.println("[TSL2591] Sensor configured");
+}
+
+// Setup
+void setup() {
+  Serial.begin(115200);
+  delay(1500);
+
+  Serial.println();
+  Serial.println(".......");
+  Serial.println(" ESP32-C3 + TSL2591");
+  Serial.println(".......");
+
+  // Initialize I2C
+  Wire.begin(SDA_PIN, SCL_PIN);
+  Wire.setClock(100000);
+  Wire.setTimeOut(100);
+
+  scanI2C();
+
+  // Initialize TSL2591
+  sensorReady = tsl.begin();
+
+  if (sensorReady) {
+    Serial.println("[TSL2591] Sensor detected");
+    configureSensor();
+  } else {
+    Serial.println("[TSL2591] Sensor not detected. Check wiring (I2C address 0x29)");
+  }
+
+  delay(1000);
+}
+
+// Main Loop
+void loop() {
+  if (!sensorReady) {
+    Serial.println("TSL2591 unavailable");
+    delay(2000);
+    return;
+  }
+
+  // Read both light channels
+  uint32_t lum = tsl.getFullLuminosity();
+
+  // Extract infrared and full spectrum
+  uint16_t ir = lum >> 16;
+  uint16_t full = lum & 0xFFFF;
+
+  // Calculate visible light
+  uint16_t visible = (full >= ir) ? (full - ir) : 0;
+
+  // Calculate lux
+  float lux = tsl.calculateLux(full, ir);
+
+  Serial.println("\n----- TSL2591 DATA -----");
+  Serial.printf("Full     : %u\n", full);
+  Serial.printf("Infrared : %u\n", ir);
+  Serial.printf("Visible  : %u\n", visible);
+
+  if (isfinite(lux) && lux >= 0) {
+    Serial.printf("Lux      : %.2f lx\n", lux);
+  } else {
+    Serial.println("Lux      : Invalid/Saturated");
+  }
+
+  delay(2000);
+}
+
+ ```
+
+**Notes**
+
+- **Invalid/Saturated lux** appears in very bright light. Lower the gain to `TSL2591_GAIN_LOW`. In very dim light, raise it to `TSL2591_GAIN_HIGH`.
+- The I²C scanner is a quick wiring check. It should list `0x29`.
+
 
 
 
